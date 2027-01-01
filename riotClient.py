@@ -9,6 +9,7 @@ import time
 load_dotenv()
 
 MAX_ATTEMPTS = 3
+PAGE_TURN = 100
 
 buffEkko = os.getenv("BUFF_EKKO")
 if not buffEkko:
@@ -21,6 +22,7 @@ QUEUE_LABELS = {
     440: "Ranked Flex",
     450: "ARAM",
 }
+QUEUES_TO_PULL = [400,420,430,440]
 
 def getPuuid(region, gameName, tagLine):
     """Takes Account Name and Tagline, Returns PUUID."""
@@ -31,11 +33,13 @@ def getPuuid(region, gameName, tagLine):
     response = riotGet(url)
     return response.json()["puuid"]
 
-def getMatchIds(region, puuid, count):
+def getMatchIds(region, puuid, queue, start, count):
     """Takes PUUID and Returns a List of Match Id(s)."""
     url = f"https://{region}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids"
-    params = {"count": count}
-    
+    params = {"count": count,
+              "queue": queue,
+              "start": start
+              }
     response = riotGet(url, params)
     return response.json()
 
@@ -50,13 +54,13 @@ def summarizeMatch(matchData, puuid):
     info = matchData["info"]
     queue_id = info.get("queueId")
     queue_name = QUEUE_LABELS.get(queue_id, f"Queue {queue_id}")
-
     player = next(
         (p for p in info["participants"] if p["puuid"] == puuid),
         None,
     )
     champ = player["championName"] if player else "Unknown"
-    return f"{champ} — {queue_name}"
+    teamPosition = player.get("teamPosition") if player else "Unknown"
+    return f"{champ} — {queue_name} - {teamPosition}"
 
 def pickMatch(region, puuid, matchIds):
     if not matchIds:
@@ -105,15 +109,49 @@ def riotGet(url, params=None):
         return response
     raise RuntimeError(f"ERROR: Could not Load {url} after {MAX_ATTEMPTS} tries.")
 
+def getAllMatchIds(region,puuid,queue):
+    start = 0
+    allIds = []
+    while True:
+        matchSet = getMatchIds(region, puuid,queue,start=start,count=PAGE_TURN)
+        if not matchSet:
+            break
+        start += PAGE_TURN
+        allIds += matchSet
+    return allIds
 
+def saveAllMatches(region,allIds):
+    directory = Path("data")
+    directory.mkdir(parents=True, exist_ok=True)
+
+    for match_id in allIds:
+        file_path = directory / f"{match_id}.json"
+        if file_path.exists():
+            continue
+        curMatch = getMatch(region, match_id)
+        saveMatch(match_id, curMatch)
+        print(f"Match {match_id} - Saved!")  
+            
+def ingestQueues(region,puuid):
+    for queue in QUEUES_TO_PULL:
+        allMatches = getAllMatchIds(region,puuid,queue)
+        queueName = QUEUE_LABELS.get(queue)
+        print(f"{queueName} - {len(allMatches)} Games found.")
+        saveAllMatches(region, allMatches)
     
         
 
 if __name__ == "__main__":
     region = "americas"
     puuid = getPuuid(region, "notsokka777", "1221")
-    match_ids = getMatchIds(region, puuid, 5)
-    selected_id, matchData = pickMatch(region, puuid, match_ids)
-    savedPath = saveMatch(selected_id, matchData)
-    print(savedPath.stat().st_size)
-    print(f"Picked {selected_id}")
+    ingestQueues(region,puuid)
+    #sdMatches = getAllMatchIds(region, puuid, 420)
+    #draftMatches = getAllMatchIds(region,puuid,400)
+    #blindMatches = getAllMatchIds(region,puuid,430)
+    #match_ids = getMatchIds(region, puuid,queue=420,start=0,count=100)
+    #selected_id, matchData = pickMatch(region, puuid, match_ids)
+    #savedPath = saveMatch(selected_id, matchData)
+    #saveAllMatches(region, sdMatches)
+    #print(savedPath.stat().st_size)
+    #print(f"Picked {selected_id}")
+    #print(f"Solo/Duo: {len(sdMatches)}, Normal Draft: {len(draftMatches)}, Normal Blind: {len(blindMatches)}")

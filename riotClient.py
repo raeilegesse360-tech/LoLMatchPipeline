@@ -2,6 +2,8 @@ import os
 from dotenv import load_dotenv
 from urllib.parse import quote
 import requests
+import json
+from pathlib import Path
 
 load_dotenv()
 
@@ -79,9 +81,19 @@ def pickMatch(region, puuid, matchIds):
             return loaded[int(choice) - 1]
         print("Invalid choice. Enter a listed number or press Enter.")
 
+def saveMatch(matchId, matchData):
+    outPath = Path(f"data/{matchId}.json")
+    outPath.parent.mkdir(parents=True, exist_ok=True)
+
+    with outPath.open("w", encoding="utf-8") as f:
+        json.dump(matchData, f, indent=2)
+    return outPath
+
 if __name__ == "__main__":
     region = "americas"
     puuid = getPuuid(region, "notsokka777", "1221")
     match_ids = getMatchIds(region, puuid, 5)
     selected_id, matchData = pickMatch(region, puuid, match_ids)
+    savedPath = saveMatch(selected_id, matchData)
+    print(savedPath.stat().st_size)
     print(f"Picked {selected_id}")

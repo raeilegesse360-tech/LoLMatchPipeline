@@ -4,8 +4,11 @@ from urllib.parse import quote
 import requests
 import json
 from pathlib import Path
+import time
 
 load_dotenv()
+
+MAX_ATTEMPTS = 3
 
 buffEkko = os.getenv("BUFF_EKKO")
 if not buffEkko:
@@ -85,15 +88,25 @@ def saveMatch(matchId, matchData):
     return outPath
 
 def riotGet(url, params=None):
-    response = requests.get(url, headers={"X-Riot-Token": buffEkko}, params=params, timeout=10)
-    response.raise_for_status()
-    return response
+    for attempt in range(MAX_ATTEMPTS):
+        try:
+            response = requests.get(url, headers={"X-Riot-Token": buffEkko}, params=params, timeout=10)
+        except requests.exceptions.Timeout:
+            time.sleep(2 ** attempt)
+            continue
+        if response.status_code == 429:
+            retryTime = response.headers.get("Retry-After", 10)
+            time.sleep(int(retryTime))
+            continue
+        if 500 <= response.status_code < 600:
+            time.sleep(2**attempt)
+            continue
+        response.raise_for_status()
+        return response
+    raise RuntimeError(f"ERROR: Could not Load {url} after {MAX_ATTEMPTS} tries.")
 
 
-    #if response.status_code == 429:
-     #   try:
-      #      response = requests.get(url, headers={"X-Riot-Token": buffEkko}, timeout=Retry-After, params = params)
-
+    
         
 
 if __name__ == "__main__":

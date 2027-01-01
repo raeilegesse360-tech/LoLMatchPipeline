@@ -25,27 +25,22 @@ def getPuuid(region, gameName, tagLine):
     tagLineQ = quote(str(tagLine))
     url = f"https://{region}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/{gameNameQ}/{tagLineQ}"
 
-    response = requests.get(url, headers={"X-Riot-Token": buffEkko}, timeout=10)
-    response.raise_for_status()
+    response = riotGet(url)
     return response.json()["puuid"]
 
 def getMatchIds(region, puuid, count):
     """Takes PUUID and Returns a List of Match Id(s)."""
     url = f"https://{region}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids"
-    response = requests.get(
-        url,
-        params={"count": count},
-        headers={"X-Riot-Token": buffEkko},
-        timeout=10,
-    )
-    response.raise_for_status()
+    params = {"count": count}
+    
+    response = riotGet(url, params)
     return response.json()
 
 def getMatch(region, matchId):
     """Takes Match ID and Returns Individual Match Data."""
     url = f"https://{region}.api.riotgames.com/lol/match/v5/matches/{matchId}"
-    response = requests.get(url, headers={"X-Riot-Token": buffEkko}, timeout=10)
-    response.raise_for_status()
+    
+    response = riotGet(url)
     return response.json()
 
 def summarizeMatch(matchData, puuid):
@@ -88,6 +83,18 @@ def saveMatch(matchId, matchData):
     with outPath.open("w", encoding="utf-8") as f:
         json.dump(matchData, f, indent=2)
     return outPath
+
+def riotGet(url, params=None):
+    response = requests.get(url, headers={"X-Riot-Token": buffEkko}, params=params, timeout=10)
+    response.raise_for_status()
+    return response
+
+
+    #if response.status_code == 429:
+     #   try:
+      #      response = requests.get(url, headers={"X-Riot-Token": buffEkko}, timeout=Retry-After, params = params)
+
+        
 
 if __name__ == "__main__":
     region = "americas"

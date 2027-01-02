@@ -1,7 +1,8 @@
 CREATE TABLE IF NOT EXISTS globalData(
 matchId TEXT PRIMARY KEY,
 queueId INTEGER NOT NULL,
-matchDate INTEGER NOT NULL
+matchDate INTEGER NOT NULL,
+earlySurrender INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS individualData(

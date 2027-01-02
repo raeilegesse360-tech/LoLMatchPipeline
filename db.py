@@ -17,10 +17,10 @@ def jsonLoader(matchId):
     return matchData
 
 def insertMatch(conn, matchData):
-    sql = "INSERT OR IGNORE INTO globalData (matchId, queueId, matchDate) VALUES (?, ?, ?)"
+    sql = "INSERT OR IGNORE INTO globalData (matchId, queueId, matchDate, earlySurrender) VALUES (?, ?, ?, ?)"
 
     
-    values = (matchData["metadata"]["matchId"], matchData["info"]["queueId"], matchData["info"]["gameCreation"])
+    values = (matchData["metadata"]["matchId"], matchData["info"]["queueId"], matchData["info"]["gameCreation"],int(matchData["info"]["participants"][0].get("gameEndedInEarlySurrender", False)))
 
     conn.execute(sql, values)
 
